@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ import (
 // description says "none of the listed" wins (the catch-all is the right answer in a bracket without the target).
 // For yes/no questions rendered as choices it reports the "yes" option at 0.8; for plain booleans, noul = 0.2.
 func catchAllServer(t *testing.T, seen *[]string) *httptest.Server {
+	var mu sync.Mutex
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Messages []struct{ Role, Content string } `json:"messages"`
@@ -51,7 +53,9 @@ func catchAllServer(t *testing.T, seen *[]string) *httptest.Server {
 		}
 		answers := map[string]client.QuestionAnswer{}
 		for _, q := range sys.Questions {
+			mu.Lock()
 			*seen = append(*seen, q.Type)
+			mu.Unlock()
 			if q.Type == "boolean" {
 				answers[q.ID] = client.QuestionAnswer{Noul: 0.2}
 				continue
